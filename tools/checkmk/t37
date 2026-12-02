@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+# Siemens T37 Fernschreiber
+#
+# Checkmk notification script: prints the alert on the Siemens T37h teletype
+# through its raw print port (TCP 9100, firmware T37FW_ESP8266).
+#
+# Install on the Checkmk site (as the site user):
+#   cp t37 ~/local/share/check_mk/notifications/t37
+#   chmod +x ~/local/share/check_mk/notifications/t37
+# Then add a notification rule with the method "Siemens T37 Fernschreiber".
+# Optional parameters of the rule:
+#   1st: printer host (default t37.local - use the IP if the Checkmk host
+#        can't resolve mDNS names), 2nd: port (default 9100)
+#
+# Test without the printer:  NOTIFY_WHAT=SERVICE ... ./t37 --dry-run
+#
+# The script hands the alert to the T37 and returns; it does not wait for
+# the paper. If the T37 is busy with another job, the connection waits in its
+# backlog and the alert is printed afterwards.
+
+import os
+import socket
+import sys
+
+DEFAULT_HOST = "t37.local"
+DEFAULT_PORT = 9100
+MAX_OUTPUT = 200	# chars of plugin output - paper is precious
+
+# Baudot (ITA2) has no lower case and few symbols: write the rest out.
+# Anything still unknown is dropped by the firmware.
+REPLACE = {
+	"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss",
+	"Ä": "ae", "Ö": "oe", "Ü": "ue",
+	"%": "o/o", "_": "-", "@": "(at)", "!": ".", "#": "nr", "*": "x",
+	'"': "'", ";": ",", "&": "+", "|": "/", "\\": "/", "<": "(", ">": ")",
+	"[": "(", "]": ")", "{": "(", "}": ")", "\t": " ",
+}
+
+
+def baudot(text):
+	out = "".join(REPLACE.get(ch, ch) for ch in text)
+	return out.encode("ascii", "ignore").decode("ascii").lower()
+
+
+def message(env):
+	what = env.get("NOTIFY_WHAT", "SERVICE")
+	ntype = env.get("NOTIFY_NOTIFICATIONTYPE", "PROBLEM")
+	when = env.get("NOTIFY_SHORTDATETIME", "")
+	host = env.get("NOTIFY_HOSTNAME", "?")
+
+	if what == "SERVICE":
+		state = env.get("NOTIFY_SERVICESHORTSTATE") or env.get("NOTIFY_SERVICESTATE", "?")
+		subject = f"{host} / {env.get('NOTIFY_SERVICEDESC', '?')}"
+		output = env.get("NOTIFY_SERVICEOUTPUT", "")
+	else:
+		state = env.get("NOTIFY_HOSTSHORTSTATE") or env.get("NOTIFY_HOSTSTATE", "?")
+		subject = host
+		output = env.get("NOTIFY_HOSTOUTPUT", "")
+
+	output = output.splitlines()[0] if output else ""
+	if len(output) > MAX_OUTPUT:
+		output = output[:MAX_OUTPUT] + "..."
+
+	lines = [
+		"",	# start on a fresh line, wherever the carriage is
+		f"+++ checkmk {when} {ntype} +++",
+		f"{state}  {subject}",
+	]
+	if output:
+		lines.append(output)
+	lines.append("")
+	return "\r\n".join(baudot(line) for line in lines)
+
+
+def main():
+	env = os.environ
+	data = message(env).encode("ascii")
+
+	if "--dry-run" in sys.argv[1:]:
+		sys.stdout.write(data.decode("ascii").replace("\r", "<CR>").replace("\n", "<LF>\n"))
+		return 0
+
+	host = env.get("NOTIFY_PARAMETER_1") or DEFAULT_HOST
+	port = int(env.get("NOTIFY_PARAMETER_2") or DEFAULT_PORT)
+	try:
+		with socket.create_connection((host, port), timeout=15) as sock:
+			sock.sendall(data)
+			sock.shutdown(socket.SHUT_WR)	# job complete - the T37 prints it
+	except OSError as err:
+		sys.stderr.write(f"T37 {host}:{port} not reachable: {err}\n")
+		return 1	# temporary - Checkmk may retry
+	return 0
+
+
+if __name__ == "__main__":
+	sys.exit(main())
