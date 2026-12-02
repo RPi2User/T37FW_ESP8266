@@ -12,14 +12,12 @@
 #define SM_SER_POLL_BITS	4
 
 // Backlog of bytes from the terminal and from WLAN jobs, waiting to be
-// printed on the TTY. The TTY (~50 Bd) is far slower than the terminal
-// (9600 Bd), so this queue is what actually needs backpressure - CTS follows
-// its fill level, not the read/write window timing.
-//
-// The terminal is held off at SM_PQ_HIGH_WATER (its old 3/4 of 256 bytes);
-// the room above it is for WLAN jobs, which are queued whole or refused.
+// printed on the TTY. While anything is in it the TTY is busy: CTS stays low,
+// which holds the terminal off and lights the operator's INHIBIT LED. The
+// terminal adds at most one byte per cycle and WRITE_TTY prints it in the
+// same cycle, so this costs it no speed. WLAN jobs are queued whole or
+// refused.
 #define SM_PQ_SIZE		1024
-#define SM_PQ_HIGH_WATER	192
 
 static char sm_print_queue[SM_PQ_SIZE];
 static uint16_t sm_pq_head = 0;	// next byte to print
@@ -53,9 +51,9 @@ static void sm_state_readAPI(void) {
 }
 
 static void sm_state_readSer(void) {
-	if (sm_pq_count() >= SM_PQ_HIGH_WATER) {
-		// Still draining the print backlog - hold the terminal off
-		// regardless of whose turn this cycle would otherwise be.
+	if (sm_pq_count() > 0) {
+		// Text waits to be printed - hold the terminal off and tell the
+		// operator to wait (INHIBIT LED = NOT-CTS) until it is on paper.
 		TERM_setCTS(0);
 		return;
 	}
