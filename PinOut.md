@@ -13,6 +13,29 @@ Core Features:
 I want to have a old Teletype and an vintage Glass Terminal side-by-side talking to each other, while a Computer can send data over WiFi to both of them.
 In Context of an ASR33: You can punch your paper Tape via HTTP with zero hustle
 
+## WebAPI
+
+WLAN credentials live in `include/secrets.h` (git-ignored, template: `include/secrets.example.h`).
+The teletype is the resource `/` on `http://t37.local/` (mDNS). Once per boot, when the WLAN is up, the teletype prints its address as `<CR><FIGS>192.168.69.X<LTRS>`; it is also logged on the USB serial port at 115200 Bd.
+
+| Method | Path | Effect |
+| --     | --   | --     |
+| POST | `/` | Print the body (`text/plain`) or the form field `text`. `202` queued, `400` empty, `413` too long (max 1022 chars), `503` backlog full (`Retry-After`) |
+| GET  | `/` | The line the carriage is on, as ASCII. Header `X-TTY-Column`: carriage column, 0 = left margin |
+
+```sh
+curl --data-urlencode "text=Dies ist ein Test." http://t37.local/
+curl -H 'Content-Type: text/plain' --data-binary @brief.txt http://t37.local/
+curl http://t37.local/
+```
+
+Printing rules (all inputs - terminal, WLAN - share one line state with the keyboard):
+
+- Every WLAN job starts with LTRS; the backlog always ends in LTRS.
+- CR is CR and LF is LF. A bare CR sets the line index to 0, so the line can be overtyped and the line buffer holds the corrected text; a bare LF staircases. Send `\r\n` for a new line.
+- A printing char that finds the line full (`linewidth`, default 69) first gets CR LF plus `len_autoNewLineIndent` spaces - a hard wrap, words are split.
+- Chars without a Baudot equivalent (e.g. umlauts, `@`, `!`) are dropped.
+
 ## BooTY
 
 During the design phase it dawns to have a small user interface to change settings.
