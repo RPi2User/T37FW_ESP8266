@@ -6,6 +6,7 @@
  *    POST /   prints the request body (text/plain), or the form field
  *             "text" when sent as application/x-www-form-urlencoded.
  *             202 queued | 400 empty | 413 too long | 503 backlog full
+ *             or a raw print job (port 9100) is running
  *    GET  /   the line the carriage is on, as ASCII (text/plain).
  *             Header X-TTY-Column: carriage column, 0 = left margin.
  *

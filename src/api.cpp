@@ -40,6 +40,12 @@ static void api_print() {
 		return;
 	}
 
+	if (RAW_JobActive()) {	// don't cut into a print job from port 9100
+		server.sendHeader(F("Retry-After"), F("10"));
+		server.send(503, F("text/plain"), F("busy, print job on port 9100\n"));
+		return;
+	}
+
 	if (!SM_EnqueueJob(text.c_str(), text.length())) {
 		server.sendHeader(F("Retry-After"), F("10"));
 		server.send(503, F("text/plain"),
