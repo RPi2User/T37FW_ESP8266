@@ -11,10 +11,10 @@ uint32_t sbf_len(){
 // the following is not quite a good implementation of a symbolbuffer / string library: --------------------
 
 void sbf_appendSym(symbol_t sym){
-	uint32_t len = sbf_len(sbf_main);
+	uint32_t len = sbf_len();
 
 	if (len >= (SBF_MAIN_SIZE - 1))
-		len = 0;	// roll over to first position
+		return;	// full: drop instead of rolling over - sbf_main is one line
 
 	sbf_main[len] = sym;
 	sbf_main[len + 1] = SBF_TERMINATOR;

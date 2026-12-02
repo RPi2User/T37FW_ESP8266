@@ -15,6 +15,8 @@ extern "C" {
 
 // --- Basic manipulation ------------------------------------------
 uint32_t sbf_len();
+
+// Appends to sbf_main; drops the symbol when the buffer is full.
 void sbf_appendSym(symbol_t sym);
 
 // --- CONVERT -----------------------------------------------------
