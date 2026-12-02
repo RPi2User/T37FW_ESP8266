@@ -66,6 +66,8 @@ flowchart TD
 - `sbf_len` sucht den Terminator im Symbolbuffer.
 - `sbf_appendSym` hängt ein Symbol an, solange der feste Puffer noch Platz hat.
 - `sbf_concaternate` kopiert einen zweiten Buffer an den ersten Buffer an.
+- `sbf_charToSym` wandelt ein ASCII-Zeichen in ein Symbol und meldet, ob dafür LTRS oder FIGS nötig ist (Druckpfad).
+- `sbf_symToChar` liefert das ASCII-Zeichen eines Symbols, das den Wagen bewegt, sonst 0 (Zeilenpuffer).
 - `sbf_convertToChar` wandelt ein Symbol zurück in ein Zeichen.
 - `sbf_charToSymbolBuffer` wandelt ein einzelnes Zeichen in ein Symbol um.
 - `sbf_convertToString` erzeugt aus einem Symbolbuffer einen C-String.
@@ -75,4 +77,4 @@ flowchart TD
 
 - `sbf_main[300]` ist der feste Symbolbuffer.
 - `str_main[256]` ist der feste Stringbuffer.
-- Beide liegen in `tty.c` und werden von der TTY-Schicht gemeinsam benutzt.
+- Beide liegen in `tty.c` und halten die Zeile, auf der der Wagen steht: `sbf_main` die rohen Symbole (inkl. LTRS/FIGS), `str_main` das ASCII-Äquivalent, `tty.carriage_pos` ist der Index. CR LF (Tastatur, Terminal oder WLAN) setzt ihn auf 0.
