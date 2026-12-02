@@ -28,7 +28,6 @@ symbol_t sbf_charToSym(char _ch, symbol_t* _shift);
 // (null, CR, LF, LTRS, FIGS, and in FIGS: bell and WRU).
 char sbf_symToChar(symbol_t _sym, tty_mode_t _mode);
 
-void sbf_advance(symbol_t sym, Teletype* tty);
 int8_t sbf_convertToChar(symbol_t symbol, char* target, char* _newLine, tty_mode_t* current_mode, uint32_t* carriage_pos, uint32_t* last_lf);
 void sbf_charToSymbolBuffer(char _c, tty_mode_t* _currentMode);
 char* sbf_convertToString(sbf_t _inSbf, char* _outStr, uint16_t outSize, char* _newLine);

@@ -21,11 +21,22 @@ void TTY_LoadConfig(void);
 
 void TTY_Fox(void);
 void TTY_Loopback(void);
+
+// Puts a symbol on the line only. Use TTY_PutSymbol() unless the line
+// buffers must not see it (loopback echo).
 void TTY_WriteSymbol(symbol_t _sym);
 
-// Writes a SBF_TERMINATOR-terminated symbol buffer as-is. The caller is
-// responsible for leaving the stream in LTRS.
+// Puts a symbol on the line and mirrors it into the line buffers.
+void TTY_PutSymbol(symbol_t sym);
+
+// Writes a SBF_TERMINATOR-terminated symbol buffer as-is (tracked). The
+// caller is responsible for leaving the stream in LTRS.
 void TTY_WriteSbf(const symbol_t* _sbf);
+
+// The line the carriage is on as ASCII (str_main), and the carriage
+// column (0 = left margin). CR LF starts a new, empty line.
+const char* TTY_CurrentLine(void);
+uint32_t TTY_Column(void);
 
 // max_wait_bits: how many bit-periods to poll for a start-bit before giving
 // up for this cycle. A timeout is the normal case (operator typed nothing)

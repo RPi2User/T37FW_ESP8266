@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <ctype.h>
 #include "Arduino.h"
 #include "tty.h"
 #include "terminal.h"
@@ -46,6 +47,11 @@ void _print_defaults_restored();
 void TTY_moveToPrev();
 void TTY_applyPins();
 
+static uint8_t line_width(void);
+static void line_reset(void);
+static void line_feed(void);
+static void line_track(symbol_t sym);
+
 void TTY_DelayMS(uint32_t ms);
 void TTY_Delay(float cycles);
 void TTY_Startbit();
@@ -61,6 +67,7 @@ void TTY_Init(void){
 	TO_defaultTTY(&tty);
 	TTY_applyPins();
 	setTTY(0);	// line idle
+	line_reset();
 }
 
 void TTY_LoadConfig(void){
@@ -114,8 +121,84 @@ void TTY_WriteSymbol(symbol_t _sym){
 }
 
 void TTY_WriteSbf(const symbol_t* _sbf){
-	for (uint16_t i = 0; _sbf[i] != SBF_TERMINATOR; i++)
-		TTY_WriteSymbol(_sbf[i]);
+	for (uint16_t ix = 0; _sbf[ix] != SBF_TERMINATOR; ix++)
+		TTY_PutSymbol(_sbf[ix]);
+}
+
+void TTY_PutSymbol(symbol_t sym){
+	TTY_WriteSymbol(sym);
+	line_track(sym);
+}
+
+const char* TTY_CurrentLine(void){
+	return str_main;
+}
+
+uint32_t TTY_Column(void){
+	return tty.carriage_pos;
+}
+
+/*	==== LINE STATE ================================================
+ *
+ * sbf_main / str_main hold the line the carriage is on: the raw symbols
+ * (incl. LTRS/FIGS) and their ASCII equivalent. tty.carriage_pos is the
+ * index into str_main. CR LF - typed on the TTY, sent by the terminal or
+ * over WLAN - starts a new line with index 0.
+ *
+ * Invariant: tty.carriage_pos <= strlen(str_main) <= line_width().
+ */
+static uint8_t line_width(void){
+	return tty.linewidth ? tty.linewidth : 1;	// uint8_t: always < STR_MAIN_SIZE
+}
+
+static void line_reset(void){
+	tty.carriage_pos = 0;
+	line_feed();
+}
+
+// LF moves the paper, not the carriage. After a CR that is column 0 and
+// the new line is empty; after a bare LF it starts with carriage_pos
+// blank columns.
+static void line_feed(void){
+	uint32_t pos = tty.carriage_pos;
+
+	sbf_main[0] = SBF_TERMINATOR;
+	for (uint32_t ix = 0; ix < pos; ix++){
+		str_main[ix] = ' ';
+		sbf_appendSym(space);
+	}
+	str_main[pos] = '\0';
+}
+
+// Mirrors a symbol that went over the line into the line buffers.
+static void line_track(symbol_t sym){
+	switch (sym){
+		case null:	return;
+		case cr:	tty.carriage_pos = 0;	return;
+		case lf:	line_feed();		return;
+		case ltrs:	tty.tty_mode = TTY_LETTERS;	sbf_appendSym(sym);	return;
+		case figs:	tty.tty_mode = TTY_FIGURES;	sbf_appendSym(sym);	return;
+		default:	break;
+	}
+
+	sbf_appendSym(sym);
+
+	char ch = sbf_symToChar(sym, tty.tty_mode);
+	if (ch == 0)
+		return;	// bell, WRU: the carriage does not move
+
+	if (tty.lettercase == UPPERCASE)
+		ch = (char)toupper((unsigned char)ch);
+
+	uint32_t pos = tty.carriage_pos;
+	if (pos >= line_width())
+		pos = line_width() - 1;	// carriage at the margin: overstrike
+	else
+		tty.carriage_pos++;
+
+	if (str_main[pos] == '\0')	// appending, not overtyping after a CR
+		str_main[pos + 1] = '\0';
+	str_main[pos] = ch;
 }
 // =================================================================
 
@@ -136,57 +219,30 @@ void TTY_ReadKey(uint8_t max_wait_bits){
 	if (sym == SBF_TERMINATOR)
 		return; // no key within this cycle's window - normal case, do nothing
 
-	sbf_appendSym(sym);
-
-	uint8_t editor_enabled = 0;
-
 	if (sym == null)
 		return; // discard illegal symbol
 
+	// The loopback has already put the key on the paper; from here on it
+	// is only mirrored into the line buffers. No auto-wrap here: the echo
+	// is out before we know the symbol, an overflowing key overstrikes at
+	// the margin like on the bare machine.
 
-	if (sym == lf && editor_enabled != 0)
-		editor_enabled = 0;	// close single line editor mode
+	if ((sym == ltrs && tty.tty_mode == TTY_LETTERS) ||
+	    (sym == figs && tty.tty_mode == TTY_FIGURES))
+		return;	// discard duplicate shift
 
-	if (sym == space && editor_enabled != 0){
-		// advance carriage by one known symbol
-	}
-
-	if (sym == ltrs){
-		if (tty.tty_mode != TTY_LETTERS){
-			tty.tty_mode = TTY_LETTERS;
-			sbf_appendSym(sym);
-		}
-		return;	// else discard duplicate symbol
-	}
-
-	if (sym == figs){
-		if (tty.tty_mode != TTY_FIGURES){
-			tty.tty_mode = TTY_FIGURES;
-			sbf_appendSym(sym);
-		}
+	if (sym == cr && tty.carriage_pos == 0){
+		// editor (WIP) - first cr: do cr, second: enable edit mode (advance
+		// with spaces) third: goto sbf_main[-2]
+		TERM_sendHome();
+		TTY_moveToPrev();	// move carriage to the last typed symbol "xyCz-1" so C can overtype "z"
 		return;
 	}
 
-	if (sym == cr){	// BUG: Store carriage position!
+	if (sym == lf && tty.carriage_pos == 0)
+		TERM_sendLineTerm();	// CR LF typed: line done
 
-		if (tty.carriage_pos != 0 && editor_enabled == 1)
-			TTY_moveToPrev();	// third time cr -> move to prev
-
-		if (tty.carriage_pos != 0){
-			tty.carriage_pos = 0;
-			sbf_appendSym(sym);
-			return;
-		}
-		else {
-			editor_enabled = 1;
-			// first cr: do cr, second: enable edit mode (advance with spaces) third: goto sbf_main[-2]
-			TERM_sendHome();
-			TTY_moveToPrev();	// move carriage to the last typed symbol "xyCz-1" so C can overtype "z"
-			return;
-		}
-	}
-
-	sbf_advance(sym, &tty);
+	line_track(sym);
 }
 
 symbol_t readSymbol(uint8_t max_wait_bits) {
