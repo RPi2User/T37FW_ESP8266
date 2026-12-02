@@ -23,6 +23,11 @@ void TTY_LoadConfig(void);
 // mode the TTY is in. Every WLAN job starts with it.
 #define TTY_CHAR_LTRS	'\x0F'
 
+// ASCII STX ("start of text") - a document starts here: CR LF first unless
+// the carriage is on an empty line, then LTRS. Checked when it is printed,
+// not when it is queued, since queued text may still move the carriage.
+#define TTY_CHAR_NEWDOC	'\x02'
+
 void TTY_Fox(void);
 void TTY_Loopback(void);
 

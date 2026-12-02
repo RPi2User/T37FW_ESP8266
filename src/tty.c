@@ -148,6 +148,7 @@ void TTY_PutSymbol(symbol_t sym){
  *	- a printing char that finds the line full first gets CR LF plus
  *	  len_autoNewLineIndent spaces (hard wrap, words are split)
  *	- TTY_CHAR_LTRS forces LTRS; every WLAN job starts with it
+ *	- TTY_CHAR_NEWDOC starts a document on an empty line, then LTRS
  */
 void TTY_PrintChar(char ch){
 	switch (ch){
@@ -160,6 +161,12 @@ void TTY_PrintChar(char ch){
 			return;
 
 		case TTY_CHAR_LTRS:
+			TTY_PutSymbol(ltrs);
+			return;
+
+		case TTY_CHAR_NEWDOC:
+			if (str_main[0] != '\0')	// line not empty - even after a bare CR
+				tty_newline();
 			TTY_PutSymbol(ltrs);
 			return;
 
