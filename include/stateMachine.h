@@ -53,6 +53,9 @@ void SM_Run(void);
 // Returns 0 and queues nothing when the backlog has no room for it now.
 uint8_t SM_EnqueueJob(const char* text, uint32_t len);
 
+// Same, without the LTRS marker: the text goes out exactly as given.
+uint8_t SM_EnqueueText(const char* text, uint32_t len);
+
 // Largest job SM_EnqueueJob() can take (with an empty backlog).
 uint16_t SM_JobCapacity(void);
 

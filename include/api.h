@@ -9,8 +9,9 @@
  *    GET  /   the line the carriage is on, as ASCII (text/plain).
  *             Header X-TTY-Column: carriage column, 0 = left margin.
  *
- * Reachable as http://t37.local/ (mDNS) or by the IP that is logged on
- * the USB serial port (115200 Bd) once the WLAN is up.
+ * Reachable as http://t37.local/ (mDNS) or by IP. Once the WLAN is up the
+ * TTY prints the IP once per boot as <CR><FIGS>192.168.69.X<LTRS>; it is
+ * also logged on the USB serial port (115200 Bd).
  */
 #ifndef INC_API_H_
 #define INC_API_H_

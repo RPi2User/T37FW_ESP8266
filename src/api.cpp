@@ -17,6 +17,7 @@
 
 static ESP8266WebServer server(80);
 static bool api_online = false;
+static bool api_greeted = false;	// IP printed on the TTY, once per boot
 
 static void api_getLine() {
 	server.sendHeader(F("X-TTY-Column"), String(TTY_Column()));
@@ -69,6 +70,14 @@ void API_Poll(void) {
 		MDNS.begin(API_HOSTNAME);
 		Serial.printf("WLAN up: http://%s/ or http://%s.local/\n",
 			WiFi.localIP().toString().c_str(), API_HOSTNAME);
+	}
+
+	// Greeting: <CR><FIGS>192.168.69.X<LTRS> - the FIGS comes with the
+	// first digit, the LTRS with the drained backlog. Retried next cycle
+	// if the backlog has no room right now.
+	if (api_online && !api_greeted) {
+		String greeting = String('\r') + WiFi.localIP().toString();
+		api_greeted = SM_EnqueueText(greeting.c_str(), greeting.length());
 	}
 
 	if (api_online)

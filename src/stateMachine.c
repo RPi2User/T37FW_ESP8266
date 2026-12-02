@@ -114,14 +114,23 @@ uint16_t SM_QueueCount(void) {
 	return sm_pq_count();
 }
 
-uint8_t SM_EnqueueJob(const char* text, uint32_t len) {
+static uint8_t sm_pq_pushAll(const char* text, uint32_t len, uint8_t ltrs_first) {
 	uint32_t free_slots = SM_PQ_SIZE - 1 - sm_pq_count();
-	if (len + 1 > free_slots) return 0;
+	if (len + ltrs_first > free_slots) return 0;
 
-	sm_pq_push(TTY_CHAR_LTRS);
+	if (ltrs_first)
+		sm_pq_push(TTY_CHAR_LTRS);
 	for (uint32_t ix = 0; ix < len; ix++)
 		sm_pq_push(text[ix]);
 	return 1;
+}
+
+uint8_t SM_EnqueueJob(const char* text, uint32_t len) {
+	return sm_pq_pushAll(text, len, 1);
+}
+
+uint8_t SM_EnqueueText(const char* text, uint32_t len) {
+	return sm_pq_pushAll(text, len, 0);
 }
 
 // ---------------------------------------------------------------------------
