@@ -20,6 +20,19 @@ static ESP8266WebServer server(80);
 static bool api_online = false;
 static bool api_greeted = false;	// IP printed on the TTY, once per boot
 
+// Announces the raw print port the way network printers do (Bonjour
+// printing, _pdl-datastream._tcp), so print dialogs and CUPS find the T37.
+static void api_advertise() {
+	MDNSResponder::hMDNSService svc =
+		MDNS.addService("Siemens T37h", "pdl-datastream", "tcp", RAW_PORT);
+	MDNS.addServiceTxt(svc, "txtvers", "1");
+	MDNS.addServiceTxt(svc, "qtotal", "1");
+	MDNS.addServiceTxt(svc, "pdl", "text/plain");
+	MDNS.addServiceTxt(svc, "ty", "Siemens T37h");
+	MDNS.addServiceTxt(svc, "product", "(Siemens T37h)");
+	MDNS.addServiceTxt(svc, "note", "Fernschreiber, 69 Spalten");
+}
+
 static void api_getLine() {
 	server.sendHeader(F("X-TTY-Column"), String(TTY_Column()));
 	server.send(200, F("text/plain; charset=utf-8"), TTY_CurrentLine());
@@ -77,6 +90,7 @@ void API_Poll(void) {
 	if (!api_online && WiFi.status() == WL_CONNECTED) {
 		api_online = true;
 		MDNS.begin(API_HOSTNAME);
+		api_advertise();
 		Serial.printf("WLAN up: http://%s/ or http://%s.local/\n",
 			WiFi.localIP().toString().c_str(), API_HOSTNAME);
 	}
