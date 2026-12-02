@@ -9,6 +9,9 @@
  *    GET  /   the line the carriage is on, as ASCII (text/plain).
  *             Header X-TTY-Column: carriage column, 0 = left margin.
  *
+ * Long texts and print spoolers go to the raw print port 9100 instead, see
+ * rawprint.h.
+ *
  * Reachable as http://t37.local/ (mDNS) or by IP. Once the WLAN is up the
  * TTY prints the IP once per boot as <CR><FIGS>192.168.69.X<LTRS>; it is
  * also logged on the USB serial port (115200 Bd).
@@ -23,7 +26,8 @@ extern "C" {
 // Starts connecting in the background - returns immediately.
 void API_Init(void);
 
-// SM_READ_API: serves at most one pending HTTP request.
+// SM_READ_API: serves the raw print port and at most one pending HTTP
+// request.
 void API_Poll(void);
 
 #ifdef __cplusplus

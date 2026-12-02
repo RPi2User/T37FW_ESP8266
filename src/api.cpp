@@ -10,6 +10,7 @@
 #endif
 
 #include "api.h"
+#include "rawprint.h"
 #include "tty.h"
 #include "stateMachine.h"
 
@@ -62,6 +63,8 @@ void API_Init(void) {
 	server.on(F("/"), HTTP_GET, api_getLine);
 	server.on(F("/"), HTTP_POST, api_print);
 	server.begin();
+
+	RAW_Init();
 }
 
 void API_Poll(void) {
@@ -83,5 +86,6 @@ void API_Poll(void) {
 	if (api_online)
 		MDNS.update();
 
+	RAW_Poll();
 	server.handleClient();
 }
