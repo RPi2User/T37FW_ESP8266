@@ -6,8 +6,9 @@
 
 // How many bit-periods a READ state polls for a start-bit before moving on.
 // Deliberately small (a few bits, not a whole symbol) so the operator gets
-// checked on almost every cycle without ever blocking the automaton for the
-// duration of a full character.
+// checked on every idle cycle without ever blocking the automaton for the
+// duration of a full character. While text waits to be printed the keyboard
+// is not polled at all, so the TTY prints at full speed.
 #define SM_TTY_POLL_BITS	4
 #define SM_SER_POLL_BITS	4
 
@@ -65,6 +66,9 @@ static void sm_state_readSer(void) {
 }
 
 static void sm_state_readTTY(void) {
+	if (sm_pq_count() > 0)
+		return;	// busy printing, INHIBIT LED is on: the operator waits
+
 	TTY_ReadKey(SM_TTY_POLL_BITS);			// timeout -> no-op, that's fine
 }
 
