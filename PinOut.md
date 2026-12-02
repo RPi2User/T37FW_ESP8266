@@ -42,7 +42,9 @@ One cycle reads the sources fast to slow, processes, then writes slow to fast:
 
 `READ_API` -> `READ_SER` -> `READ_TTY` -> `COMP` -> `WRITE_TTY` -> `WRITE_SER` -> `WRITE_API`
 
-While text waits to be printed, CTS is low: the terminal is held off and the INHIBIT LED (NOT-CTS) tells the operator to wait. The keyboard is not polled then, so the TTY prints back to back at full speed (50 Bd, 150 ms per symbol). With an empty queue the keyboard is polled for 4 bit-periods per cycle.
+While text waits to be printed, the INHIBIT LED (D1, busy flag) tells the operator to wait and the keyboard is not polled, so the TTY prints back to back at full speed (50 Bd, 150 ms per symbol). With an empty queue the keyboard is polled for 4 bit-periods per cycle. The LED is also on from boot until the state machine first listens.
+
+CTS (D8) is high only inside the terminal's read window in `READ_SER`: up to 20 bit-periods (about 2 ms at 9600 Bd), and it drops as soon as a start bit arrives, so the terminal sends exactly one byte per cycle and never while nobody listens. A terminal must start its byte within those 2 ms after CTS rises (`SM_SER_POLL_BITS`). While text waits to be printed the window stays shut.
 
 ## BooTY
 
