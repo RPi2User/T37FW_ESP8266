@@ -65,13 +65,20 @@ int16_t TERM_read(uint8_t max_wait_bits) {
 
 	// CTS is high only while we listen. It drops as soon as a start bit
 	// shows up: the terminal finishes this byte and holds the next one.
+	//
+	// The start bit is polled in 1/8-bit steps: the sample points below are
+	// timed from the detected edge, and a whole-bit poll could find it up
+	// to a bit late - every sample then lands in the next bit.
+	uint32_t step = d / 8;
+	uint16_t max_steps = (uint16_t)max_wait_bits * 8;
+
 	TERM_setCTS(1);
-	for (uint8_t waited = 0; digitalRead(term.SER_RX); waited++){
-		if (waited >= max_wait_bits){
+	for (uint16_t waited = 0; digitalRead(term.SER_RX); waited++){
+		if (waited >= max_steps){
 			TERM_setCTS(0);
 			return -1;	// nothing sent - normal case
 		}
-		delayMicroseconds(d);
+		delayMicroseconds(step);
 	}
 	TERM_setCTS(0);
 
