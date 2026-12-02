@@ -49,6 +49,16 @@ typedef enum {
 void SM_Init(void);
 void SM_Run(void);
 
+// Queues a print job whole: an LTRS marker (TTY_CHAR_LTRS), then the text.
+// Returns 0 and queues nothing when the backlog has no room for it now.
+uint8_t SM_EnqueueJob(const char* text, uint32_t len);
+
+// Largest job SM_EnqueueJob() can take (with an empty backlog).
+uint16_t SM_JobCapacity(void);
+
+// Bytes waiting to be printed.
+uint16_t SM_QueueCount(void);
+
 #ifdef __cplusplus
 }
 #endif

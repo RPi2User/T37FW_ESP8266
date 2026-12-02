@@ -10,12 +10,15 @@
 #define SM_TTY_POLL_BITS	4
 #define SM_SER_POLL_BITS	4
 
-// Backlog of bytes read from the terminal, waiting to be printed on the TTY.
-// The TTY (~50 Bd) is far slower than the terminal (9600 Bd), so this queue
-// is what actually needs backpressure - CTS follows its fill level, not the
-// read/write window timing.
-#define SM_PQ_SIZE		STR_MAIN_SIZE
-#define SM_PQ_HIGH_WATER	(SM_PQ_SIZE * 3 / 4)
+// Backlog of bytes from the terminal and from WLAN jobs, waiting to be
+// printed on the TTY. The TTY (~50 Bd) is far slower than the terminal
+// (9600 Bd), so this queue is what actually needs backpressure - CTS follows
+// its fill level, not the read/write window timing.
+//
+// The terminal is held off at SM_PQ_HIGH_WATER (its old 3/4 of 256 bytes);
+// the room above it is for WLAN jobs, which are queued whole or refused.
+#define SM_PQ_SIZE		1024
+#define SM_PQ_HIGH_WATER	192
 
 static char sm_print_queue[SM_PQ_SIZE];
 static uint16_t sm_pq_head = 0;	// next byte to print
@@ -96,6 +99,28 @@ static void sm_state_writeTTY(void) {
 	// the state the keyboard mechanics are in.
 	if (sm_pq_count() == 0 && tty.tty_mode != TTY_LETTERS)
 		TTY_PutSymbol(ltrs);
+}
+
+// ---------------------------------------------------------------------------
+
+// --- Print jobs (WLAN) ------------------------------------------------------
+
+uint16_t SM_JobCapacity(void) {
+	return SM_PQ_SIZE - 2;	// the ring keeps one slot free, one is the LTRS marker
+}
+
+uint16_t SM_QueueCount(void) {
+	return sm_pq_count();
+}
+
+uint8_t SM_EnqueueJob(const char* text, uint32_t len) {
+	uint32_t free_slots = SM_PQ_SIZE - 1 - sm_pq_count();
+	if (len + 1 > free_slots) return 0;
+
+	sm_pq_push(TTY_CHAR_LTRS);
+	for (uint32_t ix = 0; ix < len; ix++)
+		sm_pq_push(text[ix]);
+	return 1;
 }
 
 // ---------------------------------------------------------------------------
