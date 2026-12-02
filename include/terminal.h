@@ -46,14 +46,16 @@ void TERM_LoadConfig(void);
 
 void TERM_write(uint8_t c);
 
-// max_wait_bits: how many bit-periods to poll for a start-bit before giving
-// up for this cycle. Returns -1 on timeout (normal case: nothing sent).
+// Opens the read window: raises CTS, polls max_wait_bits bit-periods for a
+// start bit, drops CTS again as soon as one shows up (or the window closes)
+// and reads that one byte. Returns -1 on timeout (normal case: nothing sent).
+// Outside this window CTS is low, so the terminal never sends unheard.
 int16_t TERM_read(uint8_t max_wait_bits);
 
 // Single point of control for the CTS line. ready=1 tells the terminal it
-// may send; ready=0 tells it to hold off (e.g. we're still draining the
-// print queue). TERM_write() temporarily pulls CTS low while transmitting
-// and restores whatever TERM_setCTS() last requested.
+// may send; ready=0 tells it to hold off. TERM_read() raises it for its read
+// window only; TERM_write() temporarily pulls CTS low while transmitting and
+// restores whatever TERM_setCTS() last requested.
 //
 // The operator's INHIBIT LED is separate, see TTY_SetBusy().
 void TERM_setCTS(uint8_t ready);

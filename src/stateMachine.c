@@ -10,12 +10,16 @@
 // duration of a full character. While text waits to be printed the keyboard
 // is not polled at all, so the TTY prints at full speed.
 #define SM_TTY_POLL_BITS	4
-#define SM_SER_POLL_BITS	4
+
+// The terminal's read window is longer: CTS is only high inside it, so the
+// terminal has to see CTS rise and start its byte within the window. 20 bits
+// are about 2 ms (two character times) at 9600 Bd.
+#define SM_SER_POLL_BITS	20
 
 // Backlog of bytes from the terminal and from WLAN jobs, waiting to be
-// printed on the TTY. While anything is in it the TTY is busy: CTS stays low,
-// which holds the terminal off, and the operator's INHIBIT LED is on. The
-// terminal adds at most one byte per cycle and WRITE_TTY prints it in the
+// printed on the TTY. While anything is in it the TTY is busy: the terminal's
+// read window stays shut, and the operator's INHIBIT LED is on. The terminal
+// adds at most one byte per cycle and WRITE_TTY prints it in the
 // same cycle, so this costs it no speed. WLAN jobs are queued whole or
 // refused.
 #define SM_PQ_SIZE		1024
@@ -52,15 +56,10 @@ static void sm_state_readAPI(void) {
 }
 
 static void sm_state_readSer(void) {
-	if (sm_pq_count() > 0) {
-		// Text waits to be printed - hold the terminal off until it is
-		// on paper.
-		TERM_setCTS(0);
-		return;
-	}
+	if (sm_pq_count() > 0)
+		return;	// text waits to be printed: CTS stays low until it is on paper
 
-	TERM_setCTS(1);
-	int16_t c = TERM_read(SM_SER_POLL_BITS);
+	int16_t c = TERM_read(SM_SER_POLL_BITS);	// CTS is high only in here
 	if (c >= 0)
 		sm_pq_push((char)c);
 }

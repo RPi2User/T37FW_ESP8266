@@ -63,10 +63,17 @@ void TERM_write(uint8_t c) {
 int16_t TERM_read(uint8_t max_wait_bits) {
 	uint32_t d = TERM_bitDelay();
 
+	// CTS is high only while we listen. It drops as soon as a start bit
+	// shows up: the terminal finishes this byte and holds the next one.
+	TERM_setCTS(1);
 	for (uint8_t waited = 0; digitalRead(term.SER_RX); waited++){
-		if (waited >= max_wait_bits) return -1;	// nothing sent - normal case
+		if (waited >= max_wait_bits){
+			TERM_setCTS(0);
+			return -1;	// nothing sent - normal case
+		}
 		delayMicroseconds(d);
 	}
+	TERM_setCTS(0);
 
 	delayMicroseconds(d + (d / 2));
 
