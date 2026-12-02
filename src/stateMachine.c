@@ -118,6 +118,10 @@ uint16_t SM_QueueCount(void) {
 	return sm_pq_count();
 }
 
+uint16_t SM_QueueFree(void) {
+	return SM_PQ_SIZE - 1 - sm_pq_count();	// the ring keeps one slot free
+}
+
 static uint8_t sm_pq_pushAll(const char* text, uint32_t len, uint8_t ltrs_first) {
 	uint32_t free_slots = SM_PQ_SIZE - 1 - sm_pq_count();
 	if (len + ltrs_first > free_slots) return 0;

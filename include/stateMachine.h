@@ -62,6 +62,9 @@ uint16_t SM_JobCapacity(void);
 // Bytes waiting to be printed.
 uint16_t SM_QueueCount(void);
 
+// Bytes the print queue can still take.
+uint16_t SM_QueueFree(void);
+
 #ifdef __cplusplus
 }
 #endif
