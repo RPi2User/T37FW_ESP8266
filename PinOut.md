@@ -31,14 +31,14 @@ curl http://t37.local/
 
 Printing rules (all inputs - terminal, WLAN - share one line state with the keyboard):
 
-- Every WLAN job starts with LTRS; the backlog always ends in LTRS.
+- Every HTTP job starts with LTRS and continues in the current line; every port 9100 job starts on an empty line (CR LF first if the line holds anything, e.g. the IP greeting), then LTRS. The backlog always ends in LTRS.
 - CR is CR and LF is LF. A bare CR sets the line index to 0, so the line can be overtyped and the line buffer holds the corrected text; a bare LF staircases. Send `\r\n` for a new line.
 - A printing char that finds the line full (`linewidth`, default 69) first gets CR LF plus `len_autoNewLineIndent` spaces - a hard wrap, words are split.
 - Chars without a Baudot equivalent (e.g. umlauts, `@`, `!`) are dropped.
 
 ## Network printer (port 9100)
 
-The T37 takes print jobs like a network printer: raw TCP on port 9100 ("AppSocket" / "JetDirect"). A job is whatever a client sends until it closes its side; it can be any length - the ESP reads only as fast as the TTY prints and TCP holds the sender back. Bytes are printed as sent (CR is CR, LF is LF), every job starts with LTRS. One job at a time, further clients wait; the connection closes once the job is on paper. While a raw job runs, `POST /` answers 503.
+The T37 takes print jobs like a network printer: raw TCP on port 9100 ("AppSocket" / "JetDirect"). A job is whatever a client sends until it closes its side; it can be any length - the ESP reads only as fast as the TTY prints and TCP holds the sender back. Bytes are printed as sent (CR is CR, LF is LF); every job starts on an empty line, then LTRS. One job at a time, further clients wait; the connection closes once the job is on paper. While a raw job runs, `POST /` answers 503.
 
 The printer announces itself via mDNS as `Siemens T37h` (`_pdl-datastream._tcp`), so CUPS lists it as `dnssd://Siemens%20T37h._pdl-datastream._tcp.local/`.
 
