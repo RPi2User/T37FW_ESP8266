@@ -3,6 +3,7 @@
 #include "terminal.h"
 #include "booty.h"
 #include "stateMachine.h"
+#include "api.h"
 
 // Pin assignment lives in the Teletype/Terminal objects (defaults in
 // to_manager.cpp); each module sets up its own pins.
@@ -19,6 +20,7 @@ void setup() {
 
    TTY_Init();    // defaults, line idle
    TERM_Init();   // defaults, CTS low (must come after TTY_Init)
+   API_Init();    // WLAN connects in the background during the boot prompt
    BOOTY_Boot();  // prompt, 5s window, EEPROM objects, RDY
    SM_Init();
 }

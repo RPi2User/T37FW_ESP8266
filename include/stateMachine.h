@@ -20,7 +20,7 @@ extern "C" {
     1. Listen
         1.1 READ_TTY  (~50 Bd, operator keystrokes)
         1.2 READ_SER  (9600 Bd, host terminal)
-        1.3 READ_API  (reserved for future use)
+        1.3 READ_API  (WLAN/HTTP, see api.h)
     2. Process
         2.1 COMP      - moves data between the read/write side buffers
     3. Print

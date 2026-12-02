@@ -1,0 +1,78 @@
+#include <Arduino.h>
+#include <ESP8266WiFi.h>
+#include <ESP8266WebServer.h>
+#include <ESP8266mDNS.h>
+
+#if __has_include("secrets.h")
+#include "secrets.h"
+#else
+#error "include/secrets.h missing: copy include/secrets.example.h and fill in the WLAN"
+#endif
+
+#include "api.h"
+#include "tty.h"
+#include "stateMachine.h"
+
+#define API_HOSTNAME	"t37"
+
+static ESP8266WebServer server(80);
+static bool api_online = false;
+
+static void api_getLine() {
+	server.sendHeader(F("X-TTY-Column"), String(TTY_Column()));
+	server.send(200, F("text/plain; charset=utf-8"), TTY_CurrentLine());
+}
+
+static void api_print() {
+	String text = server.hasArg(F("text")) ? server.arg(F("text"))
+	                                       : server.arg(F("plain"));
+
+	if (text.length() == 0) {
+		server.send(400, F("text/plain"), F("no text\n"));
+		return;
+	}
+
+	if (text.length() > SM_JobCapacity()) {
+		server.send(413, F("text/plain"),
+			String(F("too long, max ")) + SM_JobCapacity() + F(" chars\n"));
+		return;
+	}
+
+	if (!SM_EnqueueJob(text.c_str(), text.length())) {
+		server.sendHeader(F("Retry-After"), F("10"));
+		server.send(503, F("text/plain"),
+			String(F("busy, ")) + SM_QueueCount() + F(" chars waiting\n"));
+		return;
+	}
+
+	server.send(202, F("text/plain"),
+		String(F("queued, ")) + SM_QueueCount() + F(" chars waiting\n"));
+}
+
+void API_Init(void) {
+	Serial.begin(115200);	// USB, debug only - TTY and terminal are bit-banged
+
+	WiFi.persistent(false);	// don't rewrite the flash config on every boot
+	WiFi.mode(WIFI_STA);
+	WiFi.hostname(API_HOSTNAME);
+	WiFi.setAutoReconnect(true);
+	WiFi.begin(WIFI_SSID, WIFI_PASS);
+
+	server.on(F("/"), HTTP_GET, api_getLine);
+	server.on(F("/"), HTTP_POST, api_print);
+	server.begin();
+}
+
+void API_Poll(void) {
+	if (!api_online && WiFi.status() == WL_CONNECTED) {
+		api_online = true;
+		MDNS.begin(API_HOSTNAME);
+		Serial.printf("WLAN up: http://%s/ or http://%s.local/\n",
+			WiFi.localIP().toString().c_str(), API_HOSTNAME);
+	}
+
+	if (api_online)
+		MDNS.update();
+
+	server.handleClient();
+}

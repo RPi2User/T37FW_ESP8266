@@ -2,6 +2,7 @@
 #include "stateMachine.h"
 #include "tty.h"
 #include "terminal.h"
+#include "api.h"
 
 // How many bit-periods a READ state polls for a start-bit before moving on.
 // Deliberately small (a few bits, not a whole symbol) so the operator gets
@@ -66,7 +67,7 @@ static void sm_state_readSer(void) {
 }
 
 static void sm_state_readAPI(void) {
-	// reserved for future use
+	API_Poll();	// WLAN: may queue a job via SM_EnqueueJob()
 }
 
 // --- PROCESS ---------------------------------------------------------------
