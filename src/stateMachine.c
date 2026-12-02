@@ -25,7 +25,7 @@ static char sm_print_queue[SM_PQ_SIZE];
 static uint16_t sm_pq_head = 0;	// next byte to print
 static uint16_t sm_pq_tail = 0;	// next free slot
 
-static SM_State sm_state = SM_READ_TTY;
+static SM_State sm_state = SM_READ_API;
 
 static uint16_t sm_pq_count(void) {
 	return (sm_pq_tail - sm_pq_head + SM_PQ_SIZE) % SM_PQ_SIZE;
@@ -48,8 +48,8 @@ static int16_t sm_pq_pop(void) {
 
 // --- READ ----------------------------------------------------------------
 
-static void sm_state_readTTY(void) {
-	TTY_ReadKey(SM_TTY_POLL_BITS);			// timeout -> no-op, that's fine
+static void sm_state_readAPI(void) {
+	API_Poll();	// WLAN: may queue a job via SM_EnqueueJob()
 }
 
 static void sm_state_readSer(void) {
@@ -66,8 +66,8 @@ static void sm_state_readSer(void) {
 		sm_pq_push((char)c);
 }
 
-static void sm_state_readAPI(void) {
-	API_Poll();	// WLAN: may queue a job via SM_EnqueueJob()
+static void sm_state_readTTY(void) {
+	TTY_ReadKey(SM_TTY_POLL_BITS);			// timeout -> no-op, that's fine
 }
 
 // --- PROCESS ---------------------------------------------------------------
@@ -79,14 +79,6 @@ static void sm_state_comp(void) {
 }
 
 // --- WRITE -----------------------------------------------------------------
-
-static void sm_state_writeAPI(void) {
-	// reserved for future use
-}
-
-static void sm_state_writeSer(void) {
-	// reserved for future use
-}
 
 static void sm_state_writeTTY(void) {
 	int16_t ch = sm_pq_pop();
@@ -100,6 +92,14 @@ static void sm_state_writeTTY(void) {
 	// the state the keyboard mechanics are in.
 	if (sm_pq_count() == 0 && tty.tty_mode != TTY_LETTERS)
 		TTY_PutSymbol(ltrs);
+}
+
+static void sm_state_writeSer(void) {
+	// reserved for future use
+}
+
+static void sm_state_writeAPI(void) {
+	// reserved for future use
 }
 
 // ---------------------------------------------------------------------------
@@ -138,19 +138,19 @@ uint8_t SM_EnqueueText(const char* text, uint32_t len) {
 void SM_Init(void) {
 	sm_pq_head = 0;
 	sm_pq_tail = 0;
-	sm_state = SM_READ_TTY;
+	sm_state = SM_READ_API;
 	TERM_setCTS(0);
 }
 
 void SM_Run(void) {
 	switch (sm_state) {
-		case SM_READ_TTY:	sm_state_readTTY();	break;
-		case SM_READ_SER:	sm_state_readSer();	break;
 		case SM_READ_API:	sm_state_readAPI();	break;
+		case SM_READ_SER:	sm_state_readSer();	break;
+		case SM_READ_TTY:	sm_state_readTTY();	break;
 		case SM_COMP:		sm_state_comp();	break;
-		case SM_WRITE_API:	sm_state_writeAPI();	break;
-		case SM_WRITE_SER:	sm_state_writeSer();	break;
 		case SM_WRITE_TTY:	sm_state_writeTTY();	break;
+		case SM_WRITE_SER:	sm_state_writeSer();	break;
+		case SM_WRITE_API:	sm_state_writeAPI();	break;
 		default: break;
 	}
 

@@ -14,34 +14,34 @@ extern "C" {
 #endif
 
 /*
- This state machine executes each step in the following order, slowest
- interface first on the read side and fastest first on the write side:
+ This state machine executes each step in the following order, fastest
+ interface first on the read side and slowest first on the write side:
 
     1. Listen
-        1.1 READ_TTY  (~50 Bd, operator keystrokes)
+        1.1 READ_API  (WLAN/HTTP, see api.h)
         1.2 READ_SER  (9600 Bd, host terminal)
-        1.3 READ_API  (WLAN/HTTP, see api.h)
+        1.3 READ_TTY  (~50 Bd, operator keystrokes)
     2. Process
         2.1 COMP      - moves data between the read/write side buffers
     3. Print
-        3.1 WRITE_API (reserved for future use)
+        3.1 WRITE_TTY (~50 Bd, prints the queued backlog)
         3.2 WRITE_SER (reserved for future use)
-        3.3 WRITE_TTY (~50 Bd, prints the queued backlog)
+        3.3 WRITE_API (reserved for future use)
 
  SM_Run() advances exactly one state per call and is meant to be polled
  from the main loop. A timeout in any READ state is the normal case
  (nothing was sent) and simply falls through to the next state.
  */
 typedef enum {
-	SM_READ_TTY = 0,
+	SM_READ_API = 0,
 	SM_READ_SER,
-	SM_READ_API,
+	SM_READ_TTY,
 
 	SM_COMP,
 
-	SM_WRITE_API,
-	SM_WRITE_SER,
 	SM_WRITE_TTY,
+	SM_WRITE_SER,
+	SM_WRITE_API,
 
 	SM_STATE_COUNT
 } SM_State;
