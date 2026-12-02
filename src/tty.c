@@ -98,6 +98,11 @@ void TTY_applyPins(){
 	pinMode(tty.TTY_SEND, OUTPUT);
 	pinMode(tty.TTY_READ_INHIBIT, OUTPUT);
 	pinMode(tty.TTY_RECV, INPUT);
+	TTY_SetBusy(1);	// until the state machine listens
+}
+
+void TTY_SetBusy(uint8_t busy){
+	digitalWrite(tty.TTY_READ_INHIBIT, busy ? HIGH : LOW);
 }
 
 // -----------------------------------------------------------------

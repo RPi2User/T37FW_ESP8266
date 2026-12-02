@@ -1,7 +1,6 @@
 #include <Arduino.h>
 
 #include "terminal.h"
-#include "tty.h"
 #include "to_manager.h"
 
 static Terminal term;
@@ -41,7 +40,6 @@ void TERM_LoadConfig(void) {
 void TERM_setCTS(uint8_t ready) {
 	term_cts_ready = ready ? 1 : 0;
 	digitalWrite(term.SER_CTS, term_cts_ready ? HIGH : LOW);
-	digitalWrite(tty.TTY_READ_INHIBIT, term_cts_ready ? LOW : HIGH);	// INHIBIT = NOT-CTS
 }
 
 void TERM_write(uint8_t c) {

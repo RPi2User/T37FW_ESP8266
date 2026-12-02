@@ -26,6 +26,10 @@ void TTY_LoadConfig(void);
 void TTY_Fox(void);
 void TTY_Loopback(void);
 
+// The operator's INHIBIT LED (TTY_READ_INHIBIT): on = busy, don't type.
+// On from TTY_Init() until the state machine first listens.
+void TTY_SetBusy(uint8_t busy);
+
 // Puts a symbol on the line only. Use TTY_PutSymbol() unless the line
 // buffers must not see it (loopback echo).
 void TTY_WriteSymbol(symbol_t _sym);

@@ -9,7 +9,7 @@
 // to_manager.cpp); each module sets up its own pins.
 //
 //   TTY_RECV    D0  (orange)
-//   TTY_INHIBIT D1  (operator LED, NOT-CTS)
+//   TTY_INHIBIT D1  (operator LED, busy)
 //   TTY_SEND    D5
 //   SER_RX      D6
 //   SER_TX      D7
@@ -19,7 +19,7 @@ void setup() {
    pinMode(LED_BUILTIN, OUTPUT);
 
    TTY_Init();    // defaults, line idle
-   TERM_Init();   // defaults, CTS low (must come after TTY_Init)
+   TERM_Init();   // defaults, CTS low
    API_Init();    // WLAN connects in the background during the boot prompt
    BOOTY_Boot();  // prompt, 5s window, EEPROM objects, RDY
    SM_Init();

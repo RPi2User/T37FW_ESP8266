@@ -12,7 +12,7 @@ void TO_defaultTTY(Teletype* t) {
     // PIN definitions
 	t->TTY_SEND = D5;
 	t->TTY_RECV = D0;
-	t->TTY_READ_INHIBIT = D1;	// operator LED, driven as NOT-CTS
+	t->TTY_READ_INHIBIT = D1;	// operator LED, on while the TTY is busy
 
     // Serial properties
 	t->baudrate = 50.0f;

@@ -14,7 +14,7 @@
 
 // Backlog of bytes from the terminal and from WLAN jobs, waiting to be
 // printed on the TTY. While anything is in it the TTY is busy: CTS stays low,
-// which holds the terminal off and lights the operator's INHIBIT LED. The
+// which holds the terminal off, and the operator's INHIBIT LED is on. The
 // terminal adds at most one byte per cycle and WRITE_TTY prints it in the
 // same cycle, so this costs it no speed. WLAN jobs are queued whole or
 // refused.
@@ -53,8 +53,8 @@ static void sm_state_readAPI(void) {
 
 static void sm_state_readSer(void) {
 	if (sm_pq_count() > 0) {
-		// Text waits to be printed - hold the terminal off and tell the
-		// operator to wait (INHIBIT LED = NOT-CTS) until it is on paper.
+		// Text waits to be printed - hold the terminal off until it is
+		// on paper.
 		TERM_setCTS(0);
 		return;
 	}
@@ -66,8 +66,11 @@ static void sm_state_readSer(void) {
 }
 
 static void sm_state_readTTY(void) {
-	if (sm_pq_count() > 0)
-		return;	// busy printing, INHIBIT LED is on: the operator waits
+	uint8_t busy = sm_pq_count() > 0;
+
+	TTY_SetBusy(busy);	// INHIBIT LED: the operator waits while text is queued
+	if (busy)
+		return;	// busy printing: the keyboard is not polled
 
 	TTY_ReadKey(SM_TTY_POLL_BITS);			// timeout -> no-op, that's fine
 }
@@ -86,7 +89,7 @@ static void sm_state_writeTTY(void) {
 	int16_t ch = sm_pq_pop();
 	if (ch < 0) return;	// nothing queued - normal case
 
-	// The INHIBIT LED is NOT-CTS and handled by TERM_setCTS() only.
+	// The INHIBIT LED was set in READ_TTY and stays on while this prints.
 
 	TTY_PrintChar((char)ch);	// shifts, CR/LF and the line wrap
 

@@ -37,8 +37,7 @@ typedef struct {
     E_InitState loadState;
 } Terminal;
 
-// Compiled-in defaults only, no EEPROM access. Call after TTY_Init():
-// TERM_setCTS() also drives the operator's INHIBIT LED on the TTY side.
+// Compiled-in defaults only, no EEPROM access.
 void TERM_Init(void);
 
 // Reads the Terminal object from EEPROM (stores defaults if it is missing
@@ -56,8 +55,7 @@ int16_t TERM_read(uint8_t max_wait_bits);
 // print queue). TERM_write() temporarily pulls CTS low while transmitting
 // and restores whatever TERM_setCTS() last requested.
 //
-// The operator's INHIBIT LED is NOT-CTS and is driven from here as well,
-// nowhere else.
+// The operator's INHIBIT LED is separate, see TTY_SetBusy().
 void TERM_setCTS(uint8_t ready);
 
 void TERM_sendHome();
