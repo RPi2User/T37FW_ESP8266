@@ -4,7 +4,7 @@
 
 uint32_t sbf_len(){
 	uint32_t out = 0;
-	while(sbf_main[out] != SBF_TERMINATOR) out++;
+	while(out < SBF_MAIN_SIZE && sbf_main[out] != SBF_TERMINATOR) out++;
 	return out;
 }
 
