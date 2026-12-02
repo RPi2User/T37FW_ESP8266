@@ -3,11 +3,12 @@
 
 #include "rawprint.h"
 #include "stateMachine.h"
+#include "tty.h"
 
 static WiFiServer raw_server(RAW_PORT);
 static WiFiClient raw_client;
 static uint8_t raw_active = 0;
-static uint8_t raw_marked = 0;		// the job's LTRS marker is queued
+static uint8_t raw_marked = 0;		// the job's document marker is queued
 static uint32_t raw_seen_ms = 0;	// last sign of life: data, or still printing
 
 void RAW_Init(void) {
@@ -33,8 +34,11 @@ void RAW_Poll(void) {
 		raw_seen_ms = millis();
 	}
 
-	if (!raw_marked)
-		raw_marked = SM_EnqueueJob("", 0);	// LTRS first, like an HTTP job
+	// A job is a document: it starts on an empty line, then LTRS.
+	if (!raw_marked) {
+		const char newdoc = TTY_CHAR_NEWDOC;
+		raw_marked = SM_EnqueueText(&newdoc, 1);
+	}
 
 	// Take only what the print queue has room for - TCP holds the rest.
 	uint8_t buf[64];

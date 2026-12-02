@@ -5,7 +5,8 @@
  * printers take jobs: a job is everything a client sends until it closes its
  * side. The bytes go to the print queue exactly as sent (CR is CR, LF is LF)
  * and are read only while the queue has room, so TCP holds a long job back -
- * there is no length limit. Every job starts with LTRS.
+ * there is no length limit. Every job starts on an empty line (CR LF first
+ * if the carriage's line holds anything, e.g. the IP greeting), then LTRS.
  *
  * One job at a time; further clients wait in the listen backlog. The
  * connection is closed once the job is on paper, so the sender (e.g. CUPS)
