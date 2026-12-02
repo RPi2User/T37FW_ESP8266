@@ -47,6 +47,53 @@ void sbf_appendSym(symbol_t sym){
 	sbf_main[len + 1] = SBF_TERMINATOR;
 }
 
+symbol_t sbf_charToSym(char _ch, symbol_t* _shift){
+	uint8_t ch = (uint8_t)_ch;
+
+	*_shift = SBF_TERMINATOR;
+
+	if (ch == ' ')
+		return space;	// same in both shifts
+	if (ch >= 0x80)
+		return SBF_TERMINATOR;
+
+	if (ch >= 'a' && ch <= 'z')
+		ch -= 'a' - 'A';	// Baudot has no case
+	if (ch >= 'A' && ch <= 'Z'){
+		*_shift = ltrs;
+		return char_to_symLTRS[ch];
+	}
+
+	symbol_t sym = char_to_symFIGS[ch];	// digits, punctuation, BEL
+	if (sym != null){
+		*_shift = figs;
+		return sym;
+	}
+
+	return SBF_TERMINATOR;
+}
+
+char sbf_symToChar(symbol_t _sym, tty_mode_t _mode){
+	if (_sym < 0 || _sym > 31)
+		return 0;
+
+	switch (_sym){
+		case null: case cr: case lf: case ltrs: case figs:
+			return 0;
+		case space:
+			return ' ';
+	}
+
+	if (_mode == TTY_LETTERS)
+		return ltrs_to_char[_sym];
+
+	if (_sym == bell || _sym == d)	// FIGS-J bell, FIGS-D WRU ("Wer da?")
+		return 0;
+
+	char ch = figs_to_char[_sym];
+	return ch ? ch : '*';	// national positions print, but have no ASCII
+}
+
 /*	Convert: symbol to char
  * 	This conversion needs a lot of contextual data. Hence why the
  * 	function head is that cluttered.
