@@ -36,6 +36,14 @@ Printing rules (all inputs - terminal, WLAN - share one line state with the keyb
 - A printing char that finds the line full (`linewidth`, default 69) first gets CR LF plus `len_autoNewLineIndent` spaces - a hard wrap, words are split.
 - Chars without a Baudot equivalent (e.g. umlauts, `@`, `!`) are dropped.
 
+## State machine
+
+One cycle reads the sources fast to slow, processes, then writes slow to fast:
+
+`READ_API` -> `READ_SER` -> `READ_TTY` -> `COMP` -> `WRITE_TTY` -> `WRITE_SER` -> `WRITE_API`
+
+While text waits to be printed, CTS is low: the terminal is held off and the INHIBIT LED (NOT-CTS) tells the operator to wait. The keyboard is not polled then, so the TTY prints back to back at full speed (50 Bd, 150 ms per symbol). With an empty queue the keyboard is polled for 4 bit-periods per cycle.
+
 ## BooTY
 
 During the design phase it dawns to have a small user interface to change settings.
