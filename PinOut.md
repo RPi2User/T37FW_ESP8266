@@ -20,7 +20,7 @@ The teletype is the resource `/` on `http://t37.local/` (mDNS). Once per boot, w
 
 | Method | Path | Effect |
 | --     | --   | --     |
-| POST | `/` | Print the body (`text/plain`) or the form field `text`. `202` queued, `400` empty, `413` too long (max 1022 chars), `503` backlog full (`Retry-After`) |
+| POST | `/` | Print the body (`text/plain`) or the form field `text`. `202` queued, `400` empty, `413` too long (max 1022 chars - longer texts go to port 9100), `503` backlog full or a raw job running (`Retry-After`) |
 | GET  | `/` | The line the carriage is on, as ASCII. Header `X-TTY-Column`: carriage column, 0 = left margin |
 
 ```sh
@@ -35,6 +35,31 @@ Printing rules (all inputs - terminal, WLAN - share one line state with the keyb
 - CR is CR and LF is LF. A bare CR sets the line index to 0, so the line can be overtyped and the line buffer holds the corrected text; a bare LF staircases. Send `\r\n` for a new line.
 - A printing char that finds the line full (`linewidth`, default 69) first gets CR LF plus `len_autoNewLineIndent` spaces - a hard wrap, words are split.
 - Chars without a Baudot equivalent (e.g. umlauts, `@`, `!`) are dropped.
+
+## Network printer (port 9100)
+
+The T37 takes print jobs like a network printer: raw TCP on port 9100 ("AppSocket" / "JetDirect"). A job is whatever a client sends until it closes its side; it can be any length - the ESP reads only as fast as the TTY prints and TCP holds the sender back. Bytes are printed as sent (CR is CR, LF is LF), every job starts with LTRS. One job at a time, further clients wait; the connection closes once the job is on paper. While a raw job runs, `POST /` answers 503.
+
+The printer announces itself via mDNS as `Siemens T37h` (`_pdl-datastream._tcp`), so CUPS lists it as `dnssd://Siemens%20T37h._pdl-datastream._tcp.local/`.
+
+```sh
+sed 's/$/\r/' brief.txt | nc t37.local 9100          # without CUPS
+```
+
+### CUPS
+
+The stock "Generic LF-to-CRLF printer" driver (cups-filters) turns LF into CR LF and accepts text only, so a PDF from a print dialog is refused instead of printed as garbage:
+
+```sh
+lpadmin -p T37 -E -v 'dnssd://Siemens%20T37h._pdl-datastream._tcp.local/' \
+        -m lsb/usr/cupsfilters/lftocrlf.ppd -D 'Siemens T37h Fernschreiber' \
+        -o printer-error-policy=retry-job
+cat brief.txt | lp -d T37
+```
+
+### Checkmk
+
+`tools/checkmk/t37` is a notification script: it prints time, state, host/service and the first line of the plugin output, rewritten for Baudot (umlauts, `%` as `o/o`, ...), and returns without waiting for the paper. Install it as the site user in `~/local/share/check_mk/notifications/` (executable) and pick "Siemens T37 Fernschreiber" as the method of a notification rule, e.g. for CRIT and DOWN. Rule parameters: printer host (default `t37.local`), port (default 9100). `./t37 --dry-run` shows the text with `NOTIFY_*` variables set by hand.
 
 ## State machine
 
