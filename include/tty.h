@@ -19,6 +19,10 @@ void TTY_Init(void);
 // flash: mode is LTRS, carriage position 0.
 void TTY_LoadConfig(void);
 
+// ASCII SI ("shift in") - TTY_PrintChar() sends LTRS for it, whatever
+// mode the TTY is in. Every WLAN job starts with it.
+#define TTY_CHAR_LTRS	'\x0F'
+
 void TTY_Fox(void);
 void TTY_Loopback(void);
 
@@ -32,6 +36,11 @@ void TTY_PutSymbol(symbol_t sym);
 // Writes a SBF_TERMINATOR-terminated symbol buffer as-is (tracked). The
 // caller is responsible for leaving the stream in LTRS.
 void TTY_WriteSbf(const symbol_t* _sbf);
+
+// Prints one ASCII char: LTRS/FIGS as needed, CR and LF as they are, and
+// when the line is full a CR LF plus len_autoNewLineIndent spaces before
+// the char (hard wrap at tty.linewidth).
+void TTY_PrintChar(char ch);
 
 // The line the carriage is on as ASCII (str_main), and the carriage
 // column (0 = left margin). CR LF starts a new, empty line.

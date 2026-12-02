@@ -2,7 +2,6 @@
 #include "stateMachine.h"
 #include "tty.h"
 #include "terminal.h"
-#include "symbolbuffer.h"
 
 // How many bit-periods a READ state polls for a start-bit before moving on.
 // Deliberately small (a few bits, not a whole symbol) so the operator gets
@@ -86,25 +85,17 @@ static void sm_state_writeSer(void) {
 }
 
 static void sm_state_writeTTY(void) {
-	if (sm_pq_count() == 0) return;	// nothing queued - normal case
+	int16_t ch = sm_pq_pop();
+	if (ch < 0) return;	// nothing queued - normal case
 
 	// The INHIBIT LED is NOT-CTS and handled by TERM_setCTS() only.
 
-	int16_t c = sm_pq_pop();
-	if (c >= 0) {
-		uint32_t before = sbf_len();
-		sbf_charToSymbolBuffer((char)c, &tty.tty_mode);
-		uint32_t after = sbf_len();
-		for (uint32_t i = before; i < after; i++)
-			TTY_WriteSymbol(sbf_main[i]);
-	}
+	TTY_PrintChar((char)ch);	// shifts, CR/LF and the line wrap
 
 	// Backlog drained: always leave the data stream in LTRS - that is
 	// the state the keyboard mechanics are in.
-	if (sm_pq_count() == 0 && tty.tty_mode != TTY_LETTERS) {
-		TTY_WriteSymbol(ltrs);
-		tty.tty_mode = TTY_LETTERS;
-	}
+	if (sm_pq_count() == 0 && tty.tty_mode != TTY_LETTERS)
+		TTY_PutSymbol(ltrs);
 }
 
 // ---------------------------------------------------------------------------

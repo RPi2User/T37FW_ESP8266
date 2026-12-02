@@ -51,6 +51,8 @@ static uint8_t line_width(void);
 static void line_reset(void);
 static void line_feed(void);
 static void line_track(symbol_t sym);
+static void tty_newline(void);
+static void tty_wrap(void);
 
 void TTY_DelayMS(uint32_t ms);
 void TTY_Delay(float cycles);
@@ -130,12 +132,90 @@ void TTY_PutSymbol(symbol_t sym){
 	line_track(sym);
 }
 
+/*	==== PRINT PATH (terminal + WLAN) ==============================
+ *
+ * Every byte from the print queue goes through TTY_PrintChar(). It
+ * shares the line state with the keyboard path, so text sent over the
+ * terminal or WLAN continues in whatever column the carriage is in.
+ *
+ *	- CR is CR and LF is LF: a bare CR lets the line be overtyped (the
+ *	  line buffer keeps the corrected text), a bare LF staircases
+ *	- a printing char that finds the line full first gets CR LF plus
+ *	  len_autoNewLineIndent spaces (hard wrap, words are split)
+ *	- TTY_CHAR_LTRS forces LTRS; every WLAN job starts with it
+ */
+void TTY_PrintChar(char ch){
+	switch (ch){
+		case '\r':
+			TTY_PutSymbol(cr);
+			return;
+
+		case '\n':
+			TTY_PutSymbol(lf);
+			return;
+
+		case TTY_CHAR_LTRS:
+			TTY_PutSymbol(ltrs);
+			return;
+
+		case '\t': {	// spaces up to the next tab stop
+			uint8_t width = tty.tabWidth ? tty.tabWidth : 1;
+			for (uint8_t ix = 0; ix < width; ix++){
+				TTY_PrintChar(' ');
+				if (tty.carriage_pos % width == 0) break;
+			}
+			return;
+		}
+
+		case '\f':	// form feed: new line plus 9 more LF
+			tty_newline();
+			for (uint8_t ix = 0; ix < 9; ix++)
+				TTY_PutSymbol(lf);
+			return;
+	}
+
+	symbol_t shift;
+	symbol_t sym = sbf_charToSym(ch, &shift);
+	if (sym == SBF_TERMINATOR)
+		return;	// no Baudot equivalent - dropped
+
+	tty_mode_t mode = (shift == figs) ? TTY_FIGURES
+	                : (shift == ltrs) ? TTY_LETTERS
+	                : tty.tty_mode;
+
+	// Wrap only when a char actually needs a column: text that fills
+	// the line exactly and then sends CR LF gets no extra empty line.
+	if (sbf_symToChar(sym, mode) != 0 && tty.carriage_pos >= line_width())
+		tty_wrap();
+
+	if (shift != SBF_TERMINATOR && mode != tty.tty_mode)
+		TTY_PutSymbol(shift);
+
+	TTY_PutSymbol(sym);
+}
+
 const char* TTY_CurrentLine(void){
 	return str_main;
 }
 
 uint32_t TTY_Column(void){
 	return tty.carriage_pos;
+}
+
+static void tty_newline(void){
+	TTY_PutSymbol(cr);
+	TTY_PutSymbol(lf);
+}
+
+static void tty_wrap(void){
+	tty_newline();
+
+	uint8_t indent = tty.len_autoNewLineIndent;
+	if (indent >= line_width())
+		indent = line_width() - 1;
+
+	for (uint8_t ix = 0; ix < indent; ix++)
+		TTY_PutSymbol(space);
 }
 
 /*	==== LINE STATE ================================================
